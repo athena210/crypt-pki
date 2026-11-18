@@ -4,7 +4,7 @@ verb            1
 client
 dev-type        tun
 dev             tun
-remote          $PREPARE_TEMPLATE_SERVER1 $PREPARE_TEMPLATE_PORT1 tcp4
+remote          $PREPARE_TEMPLATE_SERVER_COMPAT $PREPARE_TEMPLATE_PORT_COMPAT tcp4
 remote-cert-tls server
 
 <auth-user-pass>
@@ -12,7 +12,4 @@ $SUBSTKEYNAME,$PREPARE_TEMPLATE_ROLES
 $PREPARE_TEMPLATE_PASSWORD
 </auth-user-pass>
 
-$SUBSTCERT
-$SUBSTKEY
 $SUBSTCA
-$SUBSTTC2

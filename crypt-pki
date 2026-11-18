@@ -34,13 +34,16 @@ helpexit() {
   First parameter always must be a cryptfile.
   Always tries to close the container at first if it was already opened. Returns 1 if failed.
 
-@BOLD@@ME@ cryptfile --init [--size size] [--url "http://example.com/crl"]@RESET@
+@BOLD@@ME@ cryptfile --init [--size size] [--url "http://example.com/crl"] [--algo "ALGO:PARAM"] [--digest "DIGEST"]@RESET@
   Create a new container in the cryptfile. File can not exist.
   Then copy /usr/share/easy-rsa inside, tune vars and configs.
   Then runs "easyrsa init-pki" inside the container.
   Size in MiB for an ext4 filesystem in the container. Minimum 8 MiB (3.5 data + journal).
   Default size is 12 MiB (7.3 data + journal). Actual container is always 16 MiB bigger than size.
   Url is a http (not https) url to crl distribution point. Web server should answer with application/pkix-crl MIME.
+  Algo can be "rsa", "rsa:2048" or other size, "ec", "ec:secp384r1" or other curve, "ed", "ed:ed25519" or other curve.
+  Goes with "rsa:2048" if not specified, "ec:secp384r1" if "ec", or "ed:ed25519" if "ed".
+  Digest is "sha256" if not specified, "sha384" if curve is "ec" without algorithm specified.
   If succeed exit code is 0 and stdout is a line with base64 container key.
   Now it is a good time to modify configs if needed before any keys manipulations.
 
@@ -414,6 +417,8 @@ getparam() {
             "--userid" | \
             "--serial" | \
             "--template" | \
+            "--algo" | \
+            "--digest" | \
             "--url" )
                 if [ "$param" == "$1" ] && shift && [ -n "$1" ] ; then 
                     ret=0
@@ -523,6 +528,35 @@ case "$command" in
             crl_days="36500"
         fi
 
+        algo_algo=""
+        algo_param=""
+        algo_size=""
+        algo_curve=""
+        algo_digest=""
+        if algo_line="$(getparam "--algo" "$@")" ; then
+            algo_algo="${algo_line%%:*}"
+            [ "$algo_algo" == "$algo_line" ] || algo_param="${algo_line#*:}"
+            if [ "$algo_algo" == "ec" ] ; then
+                algo_curve="secp384r1"
+                algo_digest="sha384"
+                [ -z "$algo_param" ] || algo_curve="$algo_param"
+            elif [ "$algo_algo" == "ed" ] ; then
+                algo_curve="ed25519"
+                [ -z "$algo_param" ] || algo_curve="$algo_param"
+            else
+                algo_size="$algo_param"
+            fi
+        fi
+        # dont leave them empty
+        [ -n "$algo_algo" ] || algo_algo="rsa"
+        [ -n "$algo_size" ] || algo_size="2048"
+        [ -n "$algo_curve" ] || algo_curve="secp384r1"
+
+        if digest_line="$(getparam "--digest" "$@")" ; then
+            algo_digest="$digest_line"
+        fi
+        [ -n "$algo_digest" ] || algo_digest="sha384"
+
         if ! dd if=/dev/urandom of="$pki_container" bs=1MiB count="$container_size_mib" &> /dev/null ; then
             errorinfo "Cannot create file: $pki_container"
             exit 1
@@ -591,7 +625,7 @@ case "$command" in
         chmod 700 "$crypto_dir/tls-crypt-v2" && \
         cat << VARS >> "$crypto_dir/easy-rsa/vars" || ret=1
 set_var EASYRSA_BATCH       Yes
-set_var EASYRSA_DIGEST      "sha512"
+set_var EASYRSA_DIGEST      $algo_digest
 set_var EASYRSA_CRL_DAYS    $crl_days
 set_var EASYRSA_CERT_EXPIRE 3650
 set_var EASYRSA_DN          "org"
@@ -601,6 +635,9 @@ set_var EASYRSA_REQ_CITY    ""
 set_var EASYRSA_REQ_ORG     ""
 set_var EASYRSA_REQ_EMAIL   ""
 set_var EASYRSA_REQ_OU      ""
+set_var EASYRSA_ALGO        $algo_algo
+set_var EASYRSA_KEY_SIZE    $algo_size
+set_var EASYRSA_CURVE       $algo_curve
 VARS
 # set_var EASYRSA_ALGO        ec
 
