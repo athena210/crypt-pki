@@ -24,7 +24,7 @@ helpexit() {
 
 @BOLD@@ME@ --help@RESET@
   Print help and exit.
-  Exit code is 1.
+  Exit code is 0.
 
 @GREEN@OPERATIONS:@RESET@
   @ME@ is able to create encrypted container, mount and unmount it, mount-execute-unmount operations in one step.
@@ -222,7 +222,7 @@ HELP
       -e "s|@BOLD@|$BOLD|g" \
       -e "s|@GREEN@|$GREEN|g" \
       -e "s|@RESET@|$RESET|g"
-    exit 1
+    exit 0
 }
 
 
